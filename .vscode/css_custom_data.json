@@ -1,0 +1,14 @@
+{
+  "version": 1.1,
+  "atDirectives": [
+    {
+      "name": "@theme",
+      "description": "Tailwind CSS v4 theme directive"
+    },
+    {
+      "name": "@import",
+      "description": "CSS import directive"
+    }
+  ]
+}
+
