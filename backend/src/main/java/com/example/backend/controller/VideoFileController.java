@@ -52,31 +52,98 @@ public class VideoFileController {
     }
     
     /**
-     * 字幕ファイルを配信
+     * 字幕ファイルを配信（SRTをVTT形式に変換）
      */
     @GetMapping("/subtitles/{videoId}_{lang}.vtt")
-    public ResponseEntity<Resource> getSubtitle(
+    public ResponseEntity<String> getSubtitle(
             @PathVariable String videoId,
             @PathVariable String lang) {
         try {
-            Path subtitlePath = videoFileService.getSubtitlePath(videoId, lang);
+            // SRTファイルのパスを取得（.srtファイルを探す）
+            Path srtPath = videoFileService.getSubtitlePath(videoId, lang)
+                .getParent()
+                .resolve(videoId + "_" + lang + ".srt");
             
-            if (!Files.exists(subtitlePath)) {
-                logger.warn("字幕ファイルが見つかりません: {}", subtitlePath);
+            if (!Files.exists(srtPath)) {
+                logger.warn("字幕ファイルが見つかりません: {}", srtPath);
                 return ResponseEntity.notFound().build();
             }
             
-            Resource resource = new FileSystemResource(subtitlePath);
+            // SRTファイルを読み込む
+            String srtContent = Files.readString(srtPath);
+            
+            // SRTをVTT形式に変換
+            String vttContent = convertSRTtoVTT(srtContent);
             
             return ResponseEntity.ok()
                 .contentType(MediaType.parseMediaType("text/vtt"))
-                .header(HttpHeaders.CONTENT_DISPOSITION, "inline; filename=\"" + subtitlePath.getFileName() + "\"")
-                .body(resource);
+                .header(HttpHeaders.CONTENT_DISPOSITION, "inline; filename=\"" + videoId + "_" + lang + ".vtt\"")
+                .body(vttContent);
                 
         } catch (Exception e) {
             logger.error("字幕ファイルの取得エラー: {} - {}", videoId, lang, e);
             return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR).build();
         }
+    }
+    
+    /**
+     * SRT形式をVTT形式に変換
+     * SRT: HH:MM:SS,mmm
+     * VTT: HH:MM:SS.mmm (ピリオド) + WEBVTTヘッダー
+     */
+    private String convertSRTtoVTT(String srtContent) {
+        StringBuilder vtt = new StringBuilder();
+        vtt.append("WEBVTT\n\n");
+        
+        // SRTの各行を処理
+        String[] lines = srtContent.split("\n");
+        boolean inSubtitleBlock = false;
+        StringBuilder subtitleBlock = new StringBuilder();
+        
+        for (String line : lines) {
+            line = line.trim();
+            
+            if (line.isEmpty()) {
+                if (inSubtitleBlock && subtitleBlock.length() > 0) {
+                    // タイムスタンプ行を変換（カンマをピリオドに）
+                    String block = subtitleBlock.toString();
+                    block = block.replaceAll("(\\d{2}:\\d{2}:\\d{2}),(\\d{3})", "$1.$2");
+                    vtt.append(block).append("\n\n");
+                    subtitleBlock.setLength(0);
+                    inSubtitleBlock = false;
+                }
+                continue;
+            }
+            
+            // 数字のみの行（字幕インデックス）はスキップ
+            if (line.matches("^\\d+$")) {
+                inSubtitleBlock = true;
+                continue;
+            }
+            
+            // タイムスタンプ行（-->を含む）
+            if (line.contains("-->")) {
+                subtitleBlock.append(line);
+                continue;
+            }
+            
+            // テキスト行
+            if (inSubtitleBlock) {
+                if (subtitleBlock.length() > 0) {
+                    subtitleBlock.append("\n");
+                }
+                subtitleBlock.append(line);
+            }
+        }
+        
+        // 最後のブロックを処理
+        if (inSubtitleBlock && subtitleBlock.length() > 0) {
+            String block = subtitleBlock.toString();
+            block = block.replaceAll("(\\d{2}:\\d{2}:\\d{2}),(\\d{3})", "$1.$2");
+            vtt.append(block).append("\n");
+        }
+        
+        return vtt.toString();
     }
     
     /**

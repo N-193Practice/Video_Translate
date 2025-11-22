@@ -3,6 +3,8 @@
   "css.customData": [
     ".vscode/css_custom_data.json"
   ],
-  "java.configuration.updateBuildConfiguration": "interactive"
+  "java.configuration.updateBuildConfiguration": "interactive",
+  "spring-boot.ls.problem.application-properties.unknown-property": "ignore",
+  "java.compile.nullAnalysis.mode": "automatic"
 }
 

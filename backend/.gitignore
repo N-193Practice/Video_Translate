@@ -37,3 +37,6 @@ src/main/resources/application-prod.properties
 
 ### Uploaded Files (アップロードされたファイル) ###
 uploads/
+
+### Environment Variables (環境変数ファイル) ###
+.env
