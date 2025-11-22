@@ -44,8 +44,8 @@ export default function ProcessingPage() {
     // 初回チェック
     checkStatus();
 
-    // 5秒ごとにチェック
-    const interval = setInterval(checkStatus, 5000);
+    // 2秒ごとにチェック（より頻繁に更新）
+    const interval = setInterval(checkStatus, 2000);
 
     return () => clearInterval(interval);
   }, [videoId, router]);

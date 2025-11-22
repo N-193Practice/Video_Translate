@@ -32,16 +32,93 @@ export default function VideoPlayer({ videoUrl, subtitles = [] }: VideoPlayerPro
     };
   }, []);
 
-  // const togglePlay = () => {
-  //   const video = videoRef.current;
-  //   if (!video) return;
+  // 字幕トラックの設定と切り替え処理
+  useEffect(() => {
+    const video = videoRef.current;
+    if (!video) return;
 
-  //   if (isPlaying) {
-  //     video.pause();
-  //   } else {
-  //     video.play();
-  //   }
-  // };
+    const updateSubtitles = () => {
+      if (!video.textTracks) return;
+
+      console.log("Updating subtitles. Selected:", selectedSubtitle);
+      console.log("Available text tracks:", video.textTracks.length);
+
+      // すべての字幕トラックを非表示にする
+      for (let i = 0; i < video.textTracks.length; i++) {
+        const track = video.textTracks[i];
+        console.log(`Track ${i}: kind=${track.kind}, language=${track.language}, mode=${track.mode}, label=${track.label}`);
+        if (track.kind === "subtitles") {
+          track.mode = "hidden";
+        }
+      }
+
+      // 選択された字幕トラックを表示する
+      if (selectedSubtitle) {
+        for (let i = 0; i < video.textTracks.length; i++) {
+          const track = video.textTracks[i];
+          if (track.kind === "subtitles" && track.language === selectedSubtitle) {
+            console.log(`Activating subtitle track: ${track.language}`);
+            track.mode = "showing";
+            break;
+          }
+        }
+      }
+    };
+
+    // ビデオのメタデータが読み込まれた後に字幕を設定
+    const handleLoadedMetadata = () => {
+      console.log("Video metadata loaded");
+      updateSubtitles();
+    };
+
+    // 字幕トラックが読み込まれたとき
+    const handleTrackLoad = () => {
+      console.log("Subtitle track loaded");
+      updateSubtitles();
+    };
+
+    // 字幕トラックの読み込みエラーを監視
+    const handleTrackError = (event: Event) => {
+      const track = event.target as HTMLTrackElement;
+      console.error("Subtitle track error:", {
+        src: track.src,
+        srcLang: track.srcLang,
+        error: track.error,
+        readyState: track.readyState
+      });
+    };
+
+    video.addEventListener("loadedmetadata", handleLoadedMetadata);
+    
+    // 各トラック要素にイベントハンドラーを追加
+    const tracks = video.querySelectorAll("track");
+    tracks.forEach((track) => {
+      track.addEventListener("load", handleTrackLoad);
+      track.addEventListener("error", handleTrackError);
+    });
+
+    // 初回設定（メタデータが既に読み込まれている場合）
+    if (video.readyState >= 1) {
+      updateSubtitles();
+    }
+
+    return () => {
+      video.removeEventListener("loadedmetadata", handleLoadedMetadata);
+      tracks.forEach((track) => {
+        track.removeEventListener("load", handleTrackLoad);
+        track.removeEventListener("error", handleTrackError);
+      });
+    };
+  }, [selectedSubtitle, subtitles]);
+
+  // デフォルトで最初の字幕を選択（オプション）
+  useEffect(() => {
+    if (subtitles.length > 0 && !selectedSubtitle) {
+      // デフォルトでは字幕なし
+      // 最初の字幕を自動選択したい場合は以下を有効化
+      // setSelectedSubtitle(subtitles[0].lang);
+    }
+  }, [subtitles, selectedSubtitle]);
 
   return (
     <div className="video-player-container">
@@ -51,6 +128,7 @@ export default function VideoPlayer({ videoUrl, subtitles = [] }: VideoPlayerPro
           src={videoUrl}
           controls
           className="video-element"
+          crossOrigin="anonymous"
         >
           {subtitles.map((sub) => (
             <track
@@ -59,7 +137,7 @@ export default function VideoPlayer({ videoUrl, subtitles = [] }: VideoPlayerPro
               srcLang={sub.lang}
               src={sub.url}
               label={sub.label}
-              default={selectedSubtitle === sub.lang}
+              default={false}
             />
           ))}
         </video>
