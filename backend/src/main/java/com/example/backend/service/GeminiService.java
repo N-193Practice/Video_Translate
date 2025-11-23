@@ -71,6 +71,86 @@ public class GeminiService {
     }
     
     /**
+     * テキストから言語を検出
+     * @param text 検出対象のテキスト
+     * @return 言語コード（ja, en, fr など）。検出に失敗した場合はnull
+     */
+    public String detectLanguage(String text) {
+        if (text == null || text.trim().isEmpty()) {
+            logger.warn("テキストが空のため、言語検出をスキップします");
+            return null;
+        }
+        
+        if (apiKey == null || apiKey.isEmpty()) {
+            logger.warn("Gemini APIキーが設定されていないため、言語検出をスキップします");
+            return null;
+        }
+        
+        try {
+            // テキストの最初の500文字を使用（長すぎる場合は切り詰め）
+            String textToAnalyze = text.length() > 500 ? text.substring(0, 500) : text;
+            
+            String prompt = "以下のテキストの言語を検出してください。言語コード（ISO 639-1形式、例: ja, en, fr, es, de, zh, ko）のみを返してください。説明は不要です。\n\n" + textToAnalyze;
+            
+            Map<String, Object> requestBody = new HashMap<>();
+            Map<String, Object> contents = new HashMap<>();
+            List<Map<String, Object>> parts = new ArrayList<>();
+            parts.add(Map.of("text", prompt));
+            contents.put("parts", parts);
+            requestBody.put("contents", List.of(contents));
+            
+            logger.info("言語検出API呼び出し開始: テキスト長={}", textToAnalyze.length());
+            
+            String responseJson = webClient.post()
+                .uri(uriBuilder -> uriBuilder
+                    .path("/models/{model}:generateContent")
+                    .queryParam("key", apiKey)
+                    .build(model))
+                .body(BodyInserters.fromValue(requestBody))
+                .retrieve()
+                .bodyToMono(String.class)
+                .timeout(Duration.ofSeconds(30))
+                .block();
+            
+            if (responseJson == null) {
+                logger.warn("言語検出APIからの応答が空です");
+                return null;
+            }
+            
+            JsonNode rootNode = objectMapper.readTree(responseJson);
+            String detectedLang = null;
+            
+            // レスポンスからテキストを取得
+            JsonNode candidates = rootNode.path("candidates");
+            if (candidates.isArray() && candidates.size() > 0) {
+                JsonNode content = candidates.get(0).path("content");
+                JsonNode responseParts = content.path("parts");
+                if (responseParts.isArray() && responseParts.size() > 0) {
+                    String responseText = responseParts.get(0).path("text").asText().trim().toLowerCase();
+                    // 言語コードを抽出（2文字のコードを探す）
+                    java.util.regex.Pattern pattern = java.util.regex.Pattern.compile("\\b(ja|en|fr|es|de|zh|ko|it|pt|ru|ar|hi|nl|sv|da|no|fi|pl|tr|cs|hu|ro|bg|hr|sk|sl|et|lv|lt|mt|ga|cy)\\b");
+                    java.util.regex.Matcher matcher = pattern.matcher(responseText);
+                    if (matcher.find()) {
+                        detectedLang = matcher.group(1);
+                    }
+                }
+            }
+            
+            if (detectedLang != null) {
+                logger.info("言語検出成功: {}", detectedLang);
+            } else {
+                logger.warn("言語検出に失敗しました。レスポンス: {}", responseJson);
+            }
+            
+            return detectedLang;
+            
+        } catch (Exception e) {
+            logger.error("言語検出エラー", e);
+            return null;
+        }
+    }
+    
+    /**
      * 音声ファイルを文字起こし（リトライ機能付き）
      * @param audioPath 音声ファイルのパス
      * @param language 音声の言語コード

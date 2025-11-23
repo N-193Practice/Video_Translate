@@ -45,22 +45,22 @@ public class SubtitleService {
         
         logger.info("SRTファイルを生成中: {} ({} -> {})", srtFilePath, sourceLang, targetLang);
         
+        // バッチ翻訳: すべてのセグメントテキストをまとめて翻訳
+        logger.info("セグメント数: {}, バッチ翻訳を実行中...", segments.size());
+        List<String> segmentTexts = segments.stream()
+            .map(GeminiService.Segment::getText)
+            .toList();
+        
+        List<String> translatedTexts = translationService.translateBatch(segmentTexts, targetLang, sourceLang);
+        logger.info("バッチ翻訳完了: {} セグメント", translatedTexts.size());
+        
+        // 翻訳結果を使ってSRTファイルを生成
         StringBuilder srtContent = new StringBuilder();
         int subtitleIndex = 1;
         
-        logger.info("セグメント数: {}, 各セグメントを翻訳中...", segments.size());
-        int segmentIndex = 0;
-        for (GeminiService.Segment segment : segments) {
-            segmentIndex++;
-            logger.debug("セグメント {}/{} を翻訳中: {} -> {}", segmentIndex, segments.size(), sourceLang, targetLang);
-            // 元のテキストを翻訳
-            String translatedText = translationService.translate(
-                segment.getText(), 
-                targetLang, 
-                sourceLang
-            );
-            logger.debug("セグメント {}/{} 翻訳完了: {} 文字 -> {} 文字", 
-                segmentIndex, segments.size(), segment.getText().length(), translatedText.length());
+        for (int i = 0; i < segments.size(); i++) {
+            GeminiService.Segment segment = segments.get(i);
+            String translatedText = i < translatedTexts.size() ? translatedTexts.get(i) : segment.getText();
             
             // タイムスタンプをSRT形式に変換
             String startTime = formatSRTTime(segment.getStart());

@@ -62,49 +62,58 @@ public class VideoProcessingService {
             String sourceText = transcription.getText();
             List<GeminiService.Segment> segments = transcription.getSegments();
             
-            // ソース言語を検出（Geminiの結果から推測、またはデフォルトで"ja"）
-            String sourceLang = detectSourceLanguage();
+            // ソース言語を検出（文字起こしテキストから推測）
+            String sourceLang = detectSourceLanguage(sourceText, segments);
             updateProgress(videoId, 50, "文字起こし完了");
             
             logger.info("文字起こし完了: {} 文字, {} セグメント, 推定言語: {}", 
                 sourceText.length(), segments.size(), sourceLang);
             
-            // 3. 元の言語のSRTファイルを生成
-            if (!targetLanguages.contains(sourceLang)) {
-                Path originalSRT = subtitleService.generateOriginalSRT(videoId, segments, sourceLang);
-                String originalSRTUrl = "http://localhost:8080/subtitles/" + videoId + "_" + sourceLang + ".vtt";
-                videoStatusService.addSubtitle(videoId, sourceLang, originalSRTUrl, 
-                    LANGUAGE_NAMES.getOrDefault(sourceLang, sourceLang));
-                videoStatusService.setSubtitleFilePath(videoId, sourceLang, originalSRT.toString());
-            }
-            
-            // 4. 各言語に翻訳してSRTファイルを生成 (50-90%)
+            // 3. 各言語について字幕ファイルを生成 (50-90%)
+            // 選択されたすべての言語について字幕を生成する
+            // ソース言語が選択言語に含まれている場合でも、元のテキストで字幕を生成する
             int totalLanguages = targetLanguages.size();
             int processedLanguages = 0;
             
             for (String targetLang : targetLanguages) {
+                int progress = 50 + (int) (40.0 * processedLanguages / totalLanguages);
+                
                 if (targetLang.equals(sourceLang)) {
-                    // 元の言語の場合は翻訳不要
-                    continue;
+                    // ソース言語と同じ場合は翻訳不要（元のテキストで字幕を生成）
+                    updateProgress(videoId, progress, 
+                        String.format("%sの字幕を生成中...", LANGUAGE_NAMES.getOrDefault(targetLang, targetLang)));
+                    
+                    logger.info("=== SubtitleService.generateOriginalSRT() を呼び出します: {} ===", targetLang);
+                    Path originalSRT = subtitleService.generateOriginalSRT(videoId, segments, targetLang);
+                    logger.info("=== SubtitleService.generateOriginalSRT() が正常に完了しました ===");
+                    String originalSRTUrl = "http://localhost:8080/subtitles/" + videoId + "_" + targetLang + ".vtt";
+                    
+                    // データベースに字幕情報を保存
+                    videoStatusService.addSubtitle(videoId, targetLang, originalSRTUrl, 
+                        LANGUAGE_NAMES.getOrDefault(targetLang, targetLang));
+                    videoStatusService.setSubtitleFilePath(videoId, targetLang, originalSRT.toString());
+                    
+                    logger.info("元の言語の字幕を生成しました: {}", targetLang);
+                } else {
+                    // ソース言語と異なる場合は翻訳して字幕を生成
+                    updateProgress(videoId, progress, 
+                        String.format("%sに翻訳中...", LANGUAGE_NAMES.getOrDefault(targetLang, targetLang)));
+                    
+                    // 翻訳してSRTファイルを生成
+                    logger.info("=== SubtitleService.generateSRT() を呼び出します: {} -> {} ===", sourceLang, targetLang);
+                    Path srtPath = subtitleService.generateSRT(videoId, segments, targetLang, sourceLang);
+                    logger.info("=== SubtitleService.generateSRT() が正常に完了しました ===");
+                    String srtUrl = "http://localhost:8080/subtitles/" + videoId + "_" + targetLang + ".vtt";
+                    
+                    // データベースに字幕情報を保存
+                    videoStatusService.addSubtitle(videoId, targetLang, srtUrl, 
+                        LANGUAGE_NAMES.getOrDefault(targetLang, targetLang));
+                    videoStatusService.setSubtitleFilePath(videoId, targetLang, srtPath.toString());
+                    
+                    logger.info("翻訳完了: {} -> {}", sourceLang, targetLang);
                 }
                 
-                int progress = 50 + (int) (40.0 * processedLanguages / totalLanguages);
-                updateProgress(videoId, progress, 
-                    String.format("%sに翻訳中...", LANGUAGE_NAMES.getOrDefault(targetLang, targetLang)));
-                
-                // 翻訳してSRTファイルを生成
-                logger.info("=== SubtitleService.generateSRT() を呼び出します: {} -> {} ===", sourceLang, targetLang);
-                Path srtPath = subtitleService.generateSRT(videoId, segments, targetLang, sourceLang);
-                logger.info("=== SubtitleService.generateSRT() が正常に完了しました ===");
-                String srtUrl = "http://localhost:8080/subtitles/" + videoId + "_" + targetLang + ".vtt";
-                
-                // データベースに字幕情報を保存
-                videoStatusService.addSubtitle(videoId, targetLang, srtUrl, 
-                    LANGUAGE_NAMES.getOrDefault(targetLang, targetLang));
-                videoStatusService.setSubtitleFilePath(videoId, targetLang, srtPath.toString());
-                
                 processedLanguages++;
-                logger.info("翻訳完了: {} -> {}", sourceLang, targetLang);
             }
             
             // 5. 処理完了 (90-100%)
@@ -138,13 +147,32 @@ public class VideoProcessingService {
     }
     
     /**
-     * ソース言語を検出（簡易版：デフォルトで"ja"を返す）
-     * 実際の実装では、Geminiの結果から言語を検出するか、ユーザー入力を受け取る
+     * ソース言語を検出
+     * 文字起こしテキストから言語を推測する
+     * @param text 文字起こしテキスト
+     * @param segments セグメント（将来的に使用する可能性があるため保持）
      * @return ソース言語コード
      */
-    private String detectSourceLanguage() {
-        // 将来的に実装予定: 実際の言語検出ロジック
-        // 現在はデフォルトで日本語を返す
+    @SuppressWarnings("java:S1172") // 将来的に使用する可能性があるため
+    private String detectSourceLanguage(String text, List<GeminiService.Segment> segments) {
+        if (text == null || text.trim().isEmpty()) {
+            logger.warn("文字起こしテキストが空のため、デフォルトで日本語を返します");
+            return "ja";
+        }
+        
+        // Gemini APIに言語検出を依頼
+        try {
+            String detectedLang = geminiService.detectLanguage(text);
+            if (detectedLang != null && !detectedLang.isEmpty()) {
+                logger.info("言語検出結果: {}", detectedLang);
+                return detectedLang;
+            }
+        } catch (Exception e) {
+            logger.warn("言語検出に失敗しました: {}. デフォルトで日本語を返します", e.getMessage());
+        }
+        
+        // フォールバック: デフォルトで日本語を返す
+        logger.warn("言語検出が失敗したため、デフォルトで日本語を返します");
         return "ja";
     }
 }
