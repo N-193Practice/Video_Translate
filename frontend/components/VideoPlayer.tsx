@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useRef, useEffect } from "react";
+import { useState, useRef, useEffect, useCallback } from "react";
 
 interface VideoPlayerProps {
   videoUrl: string;
@@ -13,6 +13,7 @@ interface VideoPlayerProps {
 
 export default function VideoPlayer({ videoUrl, subtitles = [] }: VideoPlayerProps) {
   const videoRef = useRef<HTMLVideoElement>(null);
+  const seekBarRef = useRef<HTMLDivElement>(null);
   const [selectedSubtitle, setSelectedSubtitle] = useState<string>("");
   const [isPlaying, setIsPlaying] = useState(false);
   const [currentTime, setCurrentTime] = useState(0);
@@ -31,10 +32,26 @@ export default function VideoPlayer({ videoUrl, subtitles = [] }: VideoPlayerPro
       }
     };
     const handleLoadedMetadata = () => {
-      setDuration(video.duration);
+      // durationが正しく取得できない場合の対策
+      if (video.duration === Infinity || isNaN(video.duration) || !isFinite(video.duration)) {
+        // durationを再取得する裏技
+        video.currentTime = Number.MAX_SAFE_INTEGER;
+        video.ontimeupdate = () => {
+          video.ontimeupdate = null;
+          const actualDuration = video.duration;
+          if (isFinite(actualDuration) && !isNaN(actualDuration)) {
+            setDuration(actualDuration);
+            video.currentTime = 0;
+          }
+        };
+      } else {
+        setDuration(video.duration);
+      }
     };
     const handleDurationChange = () => {
-      setDuration(video.duration);
+      if (isFinite(video.duration) && !isNaN(video.duration)) {
+        setDuration(video.duration);
+      }
     };
 
     video.addEventListener("play", handlePlay);
@@ -165,20 +182,52 @@ export default function VideoPlayer({ videoUrl, subtitles = [] }: VideoPlayerPro
     video.currentTime = Math.min(video.duration, video.currentTime + 10);
   };
 
-  // シークバーの値変更
-  const handleSeekChange = (e: React.ChangeEvent<HTMLInputElement>) => {
-    const newTime = parseFloat(e.target.value);
+  // シークバーのクリック/ドラッグ処理
+  const handleSeek = useCallback((clientX: number) => {
+    const bar = seekBarRef.current;
+    if (!bar || duration === 0) return;
+    
+    const rect = bar.getBoundingClientRect();
+    const clickX = clientX - rect.left;
+    const ratio = Math.max(0, Math.min(1, clickX / rect.width));
+    const newTime = duration * ratio;
+    
     setCurrentTime(newTime);
-    setIsDragging(true);
+    const video = videoRef.current;
+    if (video) {
+      video.currentTime = newTime;
+    }
+  }, [duration]);
+
+  // シークバーのクリック
+  const handleSeekClick = (e: React.MouseEvent<HTMLDivElement>) => {
+    handleSeek(e.clientX);
   };
 
-  // シークバーのドラッグ終了
-  const handleSeekMouseUp = () => {
-    const video = videoRef.current;
-    if (!video) return;
-    video.currentTime = currentTime;
-    setIsDragging(false);
+  // シークバーのドラッグ開始
+  const handleSeekMouseDown = (e: React.MouseEvent<HTMLDivElement>) => {
+    setIsDragging(true);
+    handleSeek(e.clientX);
   };
+
+  // ドラッグイベントのリスナー
+  useEffect(() => {
+    if (isDragging) {
+      const handleMouseMove = (e: MouseEvent) => {
+        handleSeek(e.clientX);
+      };
+      const handleMouseUp = () => {
+        setIsDragging(false);
+      };
+
+      window.addEventListener("mousemove", handleMouseMove);
+      window.addEventListener("mouseup", handleMouseUp);
+      return () => {
+        window.removeEventListener("mousemove", handleMouseMove);
+        window.removeEventListener("mouseup", handleMouseUp);
+      };
+    }
+  }, [isDragging, handleSeek]);
 
   // 時間をフォーマット（MM:SS）
   const formatTime = (time: number): string => {
@@ -215,20 +264,20 @@ export default function VideoPlayer({ videoUrl, subtitles = [] }: VideoPlayerPro
         {/* カスタムコントロールバー */}
         <div className="video-controls">
           {/* シークバー */}
-          <div className="seek-bar-container">
-            <input
-              type="range"
-              min="0"
-              max={duration || 0}
-              value={currentTime}
-              onChange={handleSeekChange}
-              onMouseUp={handleSeekMouseUp}
-              onTouchEnd={handleSeekMouseUp}
-              className="seek-bar"
-              style={{
-                background: `linear-gradient(to right, var(--primary) 0%, var(--primary) ${seekPercentage}%, var(--border) ${seekPercentage}%, var(--border) 100%)`
-              }}
-            />
+          <div
+            ref={seekBarRef}
+            className="custom-seekbar"
+            onClick={handleSeekClick}
+            onMouseDown={handleSeekMouseDown}
+          >
+            <div
+              className="custom-seekbar-progress"
+              style={{ width: `${seekPercentage}%` }}
+            ></div>
+            <div
+              className="custom-seekbar-thumb"
+              style={{ left: `${seekPercentage}%` }}
+            ></div>
           </div>
 
           {/* コントロールボタン */}

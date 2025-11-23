@@ -12,6 +12,8 @@ const eslintConfig = defineConfig([
     "out/**",
     "build/**",
     "next-env.d.ts",
+    // FFmpeg core files (static assets, no need to lint)
+    "public/ffmpeg/**",
   ]),
 ]);
 
