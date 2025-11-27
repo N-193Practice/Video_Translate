@@ -38,7 +38,8 @@ COPY backend/src ./src
 RUN ./mvnw clean package -DskipTests -B
 
 # ステージ2: ランタイムステージ
-FROM eclipse-temurin:25-jre-alpine
+# AlpineではなくDebianベースのイメージを使用（glibcが必要なライブラリのため）
+FROM eclipse-temurin:25-jre
 
 WORKDIR /app
 
@@ -49,7 +50,10 @@ COPY --from=build /app/target/*.jar app.jar
 EXPOSE 8080
 
 # FFmpegとヘルスチェック用のwgetをインストール
-RUN apk add --no-cache ffmpeg wget
+RUN apt-get update && \
+    apt-get install -y ffmpeg wget && \
+    apt-get clean && \
+    rm -rf /var/lib/apt/lists/*
 
 # ヘルスチェック
 HEALTHCHECK --interval=30s --timeout=3s --start-period=40s --retries=3 \
