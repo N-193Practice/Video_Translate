@@ -21,9 +21,9 @@ RUN apt-get update && \
 
 WORKDIR /app
 
-# Maven Wrapperとpom.xmlをコピー
-COPY .mvn/ .mvn
-COPY mvnw pom.xml ./
+# Maven Wrapperとpom.xmlをコピー（backendディレクトリから）
+COPY backend/.mvn/ .mvn
+COPY backend/mvnw backend/pom.xml ./
 
 # Maven Wrapperに実行権限を付与
 RUN chmod +x ./mvnw
@@ -31,8 +31,8 @@ RUN chmod +x ./mvnw
 # 依存関係をダウンロード（キャッシュを活用）
 RUN ./mvnw dependency:go-offline -B
 
-# ソースコードをコピー
-COPY src ./src
+# ソースコードをコピー（backendディレクトリから）
+COPY backend/src ./src
 
 # アプリケーションをビルド
 RUN ./mvnw clean package -DskipTests -B
