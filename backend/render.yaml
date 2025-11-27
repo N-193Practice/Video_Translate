@@ -1,8 +1,10 @@
 services:
   - type: web
     name: video-translate-backend
-    dockerfilePath: backend/Dockerfile
+    dockerfilePath: Dockerfile
     dockerContext: backend
+    # dockerContextをbackendに指定した場合、Dockerfileのパスはコンテキスト内の相対パス
+    # backend/Dockerfileではなく、Dockerfile（backendディレクトリ内のDockerfile）を指定
     envVars:
       - key: SPRING_PROFILES_ACTIVE
         value: prod
