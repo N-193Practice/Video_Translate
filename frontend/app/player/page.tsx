@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useState, Suspense } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import VideoPlayer from "@/components/VideoPlayer";
 import Loading from "@/components/Loading";
@@ -15,7 +15,7 @@ interface VideoData {
   }>;
 }
 
-export default function PlayerPage() {
+function PlayerContent() {
   const router = useRouter();
   const searchParams = useSearchParams();
   const videoId = searchParams.get("videoId");
@@ -157,5 +157,17 @@ export default function PlayerPage() {
       setDownloading(null);
     }
   }
+}
+
+export default function PlayerPage() {
+  return (
+    <Suspense fallback={
+      <div className="player-page">
+        <Loading message="動画を読み込み中..." />
+      </div>
+    }>
+      <PlayerContent />
+    </Suspense>
+  );
 }
 
