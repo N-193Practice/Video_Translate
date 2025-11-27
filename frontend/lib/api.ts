@@ -4,12 +4,14 @@
  * 未設定の場合は localhost:8080 を使用（開発環境用）
  */
 export const getApiUrl = (): string => {
-  if (typeof window !== "undefined") {
-    // クライアントサイド
-    return process.env.NEXT_PUBLIC_API_URL || "http://localhost:8080";
+  const apiUrl = process.env.NEXT_PUBLIC_API_URL || "http://localhost:8080";
+  
+  // デバッグ用：本番環境で使用されているURLを確認
+  if (typeof window !== "undefined" && process.env.NODE_ENV === "production") {
+    console.log("[API] Using backend URL:", apiUrl);
   }
-  // サーバーサイド
-  return process.env.NEXT_PUBLIC_API_URL || "http://localhost:8080";
+  
+  return apiUrl;
 };
 
 /**

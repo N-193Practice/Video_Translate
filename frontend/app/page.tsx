@@ -97,7 +97,8 @@ export default function Home() {
       // より詳細なエラーメッセージを表示
       let errorMessage = "アップロードに失敗しました";
       if (err instanceof TypeError && err.message.includes("fetch")) {
-        errorMessage = "バックエンドサーバーに接続できません。\nバックエンドが起動しているか確認してください。\n(http://localhost:8080)";
+        const apiUrl = process.env.NEXT_PUBLIC_API_URL || "http://localhost:8080";
+        errorMessage = `バックエンドサーバーに接続できません。\nバックエンドが起動しているか確認してください。\n(${apiUrl})`;
       } else if (err instanceof Error) {
         errorMessage = `エラー: ${err.message}`;
       }
