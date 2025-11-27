@@ -3,6 +3,7 @@ package com.example.backend.controller;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 import org.springframework.web.multipart.MultipartFile;
@@ -20,6 +21,9 @@ import java.util.UUID;
 public class VideoUploadController {
     
     private static final Logger logger = LoggerFactory.getLogger(VideoUploadController.class);
+    
+    @Value("${app.base-url:http://localhost:8080}")
+    private String baseUrl;
     
     @Autowired
     private VideoStatusService statusService;
@@ -60,7 +64,7 @@ public class VideoUploadController {
             // データベースに動画情報を保存
             statusService.createVideo(videoId, video.getOriginalFilename(), video.getSize());
             statusService.setVideoFilePath(videoId, videoFilePath);
-            statusService.setVideoUrl(videoId, "http://localhost:8080/videos/" + videoId);
+            statusService.setVideoUrl(videoId, baseUrl + "/videos/" + videoId);
             
             // 動画処理を非同期で開始（FFmpeg → Whisper → 翻訳 → SRT生成）
             Path videoPath = Paths.get(videoFilePath);

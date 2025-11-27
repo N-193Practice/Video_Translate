@@ -3,6 +3,7 @@ package com.example.backend.service;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.scheduling.annotation.Async;
 import org.springframework.stereotype.Service;
 
@@ -14,6 +15,9 @@ import java.util.Map;
 public class VideoProcessingService {
     
     private static final Logger logger = LoggerFactory.getLogger(VideoProcessingService.class);
+    
+    @Value("${app.base-url:http://localhost:8080}")
+    private String baseUrl;
     
     @Autowired
     private AudioExtractionService audioExtractionService;
@@ -86,7 +90,7 @@ public class VideoProcessingService {
                     logger.info("=== SubtitleService.generateOriginalSRT() を呼び出します: {} ===", targetLang);
                     Path originalSRT = subtitleService.generateOriginalSRT(videoId, segments, targetLang);
                     logger.info("=== SubtitleService.generateOriginalSRT() が正常に完了しました ===");
-                    String originalSRTUrl = "http://localhost:8080/subtitles/" + videoId + "_" + targetLang + ".vtt";
+                    String originalSRTUrl = baseUrl + "/subtitles/" + videoId + "_" + targetLang + ".vtt";
                     
                     // データベースに字幕情報を保存
                     videoStatusService.addSubtitle(videoId, targetLang, originalSRTUrl, 
@@ -103,7 +107,7 @@ public class VideoProcessingService {
                     logger.info("=== SubtitleService.generateSRT() を呼び出します: {} -> {} ===", sourceLang, targetLang);
                     Path srtPath = subtitleService.generateSRT(videoId, segments, targetLang, sourceLang);
                     logger.info("=== SubtitleService.generateSRT() が正常に完了しました ===");
-                    String srtUrl = "http://localhost:8080/subtitles/" + videoId + "_" + targetLang + ".vtt";
+                    String srtUrl = baseUrl + "/subtitles/" + videoId + "_" + targetLang + ".vtt";
                     
                     // データベースに字幕情報を保存
                     videoStatusService.addSubtitle(videoId, targetLang, srtUrl, 
