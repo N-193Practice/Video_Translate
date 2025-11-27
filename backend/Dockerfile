@@ -48,8 +48,8 @@ COPY --from=build /app/target/*.jar app.jar
 # ポートを公開
 EXPOSE 8080
 
-# ヘルスチェック用にwgetをインストール
-RUN apk add --no-cache wget
+# FFmpegとヘルスチェック用のwgetをインストール
+RUN apk add --no-cache ffmpeg wget
 
 # ヘルスチェック
 HEALTHCHECK --interval=30s --timeout=3s --start-period=40s --retries=3 \

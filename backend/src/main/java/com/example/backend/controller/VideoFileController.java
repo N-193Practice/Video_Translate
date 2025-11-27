@@ -18,7 +18,6 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 
 @RestController
-@CrossOrigin(origins = "http://localhost:3000")
 public class VideoFileController {
     
     private static final Logger logger = LoggerFactory.getLogger(VideoFileController.class);

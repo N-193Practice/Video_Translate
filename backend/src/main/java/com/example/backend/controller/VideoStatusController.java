@@ -7,7 +7,6 @@ import org.springframework.web.bind.annotation.*;
 import com.example.backend.service.VideoStatusService;
 
 @RestController
-@CrossOrigin(origins = "http://localhost:3000")
 public class VideoStatusController {
     
     @Autowired

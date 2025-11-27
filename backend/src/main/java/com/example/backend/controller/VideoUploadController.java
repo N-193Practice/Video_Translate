@@ -17,7 +17,6 @@ import java.util.List;
 import java.util.UUID;
 
 @RestController
-@CrossOrigin(origins = "http://localhost:3000")
 public class VideoUploadController {
     
     private static final Logger logger = LoggerFactory.getLogger(VideoUploadController.class);
