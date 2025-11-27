@@ -1,11 +1,11 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useState, Suspense } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import Loading from "@/components/Loading";
 import { apiUrl } from "@/lib/api";
 
-export default function ProcessingPage() {
+function ProcessingContent() {
   const router = useRouter();
   const searchParams = useSearchParams();
   const [status, setStatus] = useState("processing");
@@ -88,6 +88,20 @@ export default function ProcessingPage() {
         )}
       </div>
     </div>
+  );
+}
+
+export default function ProcessingPage() {
+  return (
+    <Suspense fallback={
+      <div className="processing-page">
+        <div className="processing-content">
+          <Loading message="読み込み中..." />
+        </div>
+      </div>
+    }>
+      <ProcessingContent />
+    </Suspense>
   );
 }
 
