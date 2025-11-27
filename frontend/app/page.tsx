@@ -6,6 +6,7 @@ import VideoUpload from "@/components/VideoUpload";
 import LanguageSelector from "@/components/LanguageSelector";
 import UploadButton from "@/components/UploadButton";
 import { compressVideoToFile } from "@/lib/ffmpeg";
+import { apiUrl } from "@/lib/api";
 
 export default function Home() {
   const router = useRouter();
@@ -74,7 +75,7 @@ export default function Home() {
       form.append("video", videoFile);
       langs.forEach((l) => form.append("langs", l));
 
-      const res = await fetch("http://localhost:8080/upload", {
+      const res = await fetch(apiUrl("/upload"), {
         method: "POST",
         body: form,
       });

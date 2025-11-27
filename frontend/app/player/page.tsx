@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import VideoPlayer from "@/components/VideoPlayer";
 import Loading from "@/components/Loading";
+import { apiUrl } from "@/lib/api";
 
 interface VideoData {
   videoUrl: string;
@@ -31,7 +32,7 @@ export default function PlayerPage() {
 
     const fetchVideoData = async () => {
       try {
-        const response = await fetch(`http://localhost:8080/video/${videoId}`);
+        const response = await fetch(apiUrl(`/video/${videoId}`));
         if (!response.ok) throw new Error("Failed to fetch video data");
 
         const data = await response.json();
@@ -124,7 +125,7 @@ export default function PlayerPage() {
   async function handleDownload(videoId: string, lang: string) {
     setDownloading(lang);
     try {
-      const response = await fetch(`http://localhost:8080/videos/${videoId}/download/${lang}`);
+      const response = await fetch(apiUrl(`/videos/${videoId}/download/${lang}`));
       if (!response.ok) {
         throw new Error("ダウンロードに失敗しました");
       }

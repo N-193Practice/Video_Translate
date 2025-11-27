@@ -1,0 +1,19 @@
+services:
+  - type: web
+    name: video-translate-backend
+    env: java
+    buildCommand: ./mvnw clean package -DskipTests
+    startCommand: java -jar target/*.jar
+    envVars:
+      - key: SPRING_PROFILES_ACTIVE
+        value: prod
+      # PORTはRenderが自動的に設定します
+      # CORS_ALLOWED_ORIGINSはRenderのダッシュボードで設定してください
+      # DATABASE_URLはPostgreSQLデータベースを作成すると自動的に設定されます
+    healthCheckPath: /actuator/health
+  # PostgreSQLデータベース（別途Renderダッシュボードで作成してください）
+  # または、以下のように定義することも可能です：
+  # - type: pg
+  #   name: video-translate-db
+  #   plan: free
+
