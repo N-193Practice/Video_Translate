@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import Loading from "@/components/Loading";
+import { apiUrl } from "@/lib/api";
 
 export default function ProcessingPage() {
   const router = useRouter();
@@ -20,7 +21,7 @@ export default function ProcessingPage() {
     // バックエンドの処理状況をポーリング
     const checkStatus = async () => {
       try {
-        const response = await fetch(`http://localhost:8080/status/${videoId}`);
+        const response = await fetch(apiUrl(`/status/${videoId}`));
         if (!response.ok) throw new Error("Status check failed");
 
         const data = await response.json();

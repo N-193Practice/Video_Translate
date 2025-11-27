@@ -91,6 +91,12 @@
 			<version>3.0.0</version>
 		</dependency>
 
+		<!-- Actuator (ヘルスチェック用) -->
+		<dependency>
+			<groupId>org.springframework.boot</groupId>
+			<artifactId>spring-boot-starter-actuator</artifactId>
+		</dependency>
+
 		<!-- macOS DNS リゾルバー（警告を抑制） -->
 		<dependency>
 			<groupId>io.netty</groupId>

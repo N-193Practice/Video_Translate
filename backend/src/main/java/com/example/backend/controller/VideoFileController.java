@@ -1,5 +1,6 @@
 package com.example.backend.controller;
 
+import com.example.backend.service.VideoEmbeddingService;
 import com.example.backend.service.VideoFileService;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -12,6 +13,7 @@ import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 
+import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 
@@ -23,6 +25,9 @@ public class VideoFileController {
     
     @Autowired
     private VideoFileService videoFileService;
+    
+    @Autowired
+    private VideoEmbeddingService videoEmbeddingService;
     
     /**
      * 動画ファイルを配信
@@ -144,6 +149,47 @@ public class VideoFileController {
         }
         
         return vtt.toString();
+    }
+    
+    /**
+     * 字幕が埋め込まれた動画を生成してダウンロード
+     */
+    @GetMapping("/videos/{videoId}/download/{lang}")
+    public ResponseEntity<Resource> downloadVideoWithSubtitle(
+            @PathVariable String videoId,
+            @PathVariable String lang) {
+        try {
+            // 既に埋め込み動画が存在するか確認
+            Path embeddedVideoPath = videoEmbeddingService.getEmbeddedVideoPath(videoId, lang);
+            
+            if (embeddedVideoPath == null || !Files.exists(embeddedVideoPath)) {
+                // 埋め込み動画が存在しない場合は生成
+                logger.info("字幕埋め込み動画を生成中: videoId={}, lang={}", videoId, lang);
+                embeddedVideoPath = videoEmbeddingService.embedSubtitle(videoId, lang);
+            }
+            
+            Resource resource = new FileSystemResource(embeddedVideoPath);
+            String contentType = determineContentType(embeddedVideoPath);
+            String filename = videoId + "_" + lang + getFileExtension(embeddedVideoPath);
+            
+            return ResponseEntity.ok()
+                .contentType(MediaType.parseMediaType(contentType))
+                .header(HttpHeaders.CONTENT_DISPOSITION, "attachment; filename=\"" + filename + "\"")
+                .body(resource);
+                
+        } catch (IOException | InterruptedException e) {
+            logger.error("字幕埋め込み動画の生成/ダウンロードエラー: {} - {}", videoId, lang, e);
+            return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR).build();
+        }
+    }
+    
+    /**
+     * ファイル拡張子を取得
+     */
+    private String getFileExtension(Path filePath) {
+        String filename = filePath.getFileName().toString();
+        int lastDot = filename.lastIndexOf(".");
+        return lastDot > 0 ? filename.substring(lastDot) : "";
     }
     
     /**

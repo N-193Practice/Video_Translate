@@ -5,12 +5,16 @@ import { useRouter } from "next/navigation";
 import VideoUpload from "@/components/VideoUpload";
 import LanguageSelector from "@/components/LanguageSelector";
 import UploadButton from "@/components/UploadButton";
+import { compressVideoToFile } from "@/lib/ffmpeg";
+import { apiUrl } from "@/lib/api";
 
 export default function Home() {
   const router = useRouter();
   const [file, setFile] = useState<File | null>(null);
   const [langs, setLangs] = useState<string[]>([]);
   const [loading, setLoading] = useState(false);
+  const [compressing, setCompressing] = useState(false);
+  const [compressProgress, setCompressProgress] = useState(0);
 
   const toggleLanguage = (lang: string) => {
     setLangs((prev) =>
@@ -31,13 +35,47 @@ export default function Home() {
     }
 
     setLoading(true);
-
-    const form = new FormData();
-    form.append("video", file);
-    langs.forEach((l) => form.append("langs", l));
+    setCompressing(true);
+    setCompressProgress(0);
 
     try {
-      const res = await fetch("http://localhost:8080/upload", {
+      let videoFile = file;
+
+      // 動画を圧縮（ファイルサイズが大きい場合のみ）
+      const fileSizeMB = file.size / 1024 / 1024;
+      if (fileSizeMB > 10) { // 10MB以上の場合に圧縮
+        console.log(`動画を圧縮中... (元のサイズ: ${fileSizeMB.toFixed(2)}MB)`);
+        
+        try {
+          videoFile = await compressVideoToFile(file, {
+            maxWidth: 1280,
+            maxHeight: 720,
+            bitrate: "2M",
+            quality: 23,
+            onProgress: (progress) => {
+              setCompressProgress(progress);
+            },
+          });
+          
+          const compressedSizeMB = videoFile.size / 1024 / 1024;
+          console.log(`圧縮完了: ${compressedSizeMB.toFixed(2)}MB (${((1 - videoFile.size / file.size) * 100).toFixed(1)}%削減)`);
+        } catch (compressError) {
+          console.error("圧縮エラー:", compressError);
+          // 圧縮に失敗した場合は元のファイルを使用
+          alert("動画の圧縮に失敗しました。元のファイルでアップロードを続行します。");
+        }
+      } else {
+        console.log("ファイルサイズが小さいため、圧縮をスキップします");
+      }
+
+      setCompressing(false);
+
+      // アップロード
+      const form = new FormData();
+      form.append("video", videoFile);
+      langs.forEach((l) => form.append("langs", l));
+
+      const res = await fetch(apiUrl("/upload"), {
         method: "POST",
         body: form,
       });
@@ -66,6 +104,7 @@ export default function Home() {
       
       alert(errorMessage);
       setLoading(false);
+      setCompressing(false);
     }
   };
 
@@ -80,7 +119,19 @@ export default function Home() {
         onLanguageToggle={toggleLanguage}
       />
 
-      <UploadButton onClick={handleUpload} loading={loading} />
+      {compressing && (
+        <div className="compression-status">
+          <p>動画を圧縮中... {Math.round(compressProgress * 100)}%</p>
+          <div className="compression-progress-bar">
+            <div 
+              className="compression-progress-fill" 
+              style={{ width: `${compressProgress * 100}%` }}
+            ></div>
+          </div>
+        </div>
+      )}
+
+      <UploadButton onClick={handleUpload} loading={loading || compressing} />
     </div>
   );
 }
