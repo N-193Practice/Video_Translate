@@ -174,6 +174,7 @@ public class VideoFileController {
             return ResponseEntity.ok()
                 .contentType(MediaType.parseMediaType(contentType))
                 .header(HttpHeaders.CONTENT_DISPOSITION, "attachment; filename=\"" + filename + "\"")
+                .header("Access-Control-Expose-Headers", "Content-Disposition")
                 .body(resource);
                 
         } catch (IOException | InterruptedException e) {
