@@ -12,16 +12,18 @@ import java.util.List;
 
 /**
  * Web MVC設定
- * CORS設定をWebMvcConfigurerでも追加（CorsFilterと併用）
+ * CORS設定をWebMvcConfigurerで一元管理
+ * Spring Boot公式推奨方式（CorsFilterとの併用は競合の原因となるため使用しない）
  */
 @Configuration
 public class WebMvcConfig implements WebMvcConfigurer {
     
     private static final Logger logger = LoggerFactory.getLogger(WebMvcConfig.class);
     
-    // 開発環境のデフォルト値: http://localhost:3000
-    // 本番環境では環境変数CORS_ALLOWED_ORIGINSが必須
-    @Value("${cors.allowed-origins:http://localhost:3000}")
+    // application.propertiesで定義されているcors.allowed-originsを読み取る
+    // 環境変数CORS_ALLOWED_ORIGINSが設定されている場合はそれを使用
+    // 設定されていない場合はapplication.propertiesのデフォルト値を使用
+    @Value("${cors.allowed-origins}")
     private String allowedOrigins;
     
     @Override
