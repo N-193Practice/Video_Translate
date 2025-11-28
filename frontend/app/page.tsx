@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import VideoUpload from "@/components/VideoUpload";
 import LanguageSelector from "@/components/LanguageSelector";
 import UploadButton from "@/components/UploadButton";
+import HelpModal from "@/components/HelpModal";
 import { compressVideoToFile } from "@/lib/ffmpeg";
 import { apiUrl } from "@/lib/api";
 
@@ -111,6 +112,7 @@ export default function Home() {
 
   return (
     <div className="home-container">
+      <HelpModal />
       <h1 className="home-title">多言語字幕生成アプリ</h1>
 
       <VideoUpload onFileSelect={setFile} selectedFile={file} />

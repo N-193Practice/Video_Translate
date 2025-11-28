@@ -1,0 +1,246 @@
+/* ヘルプボタン */
+.help-button {
+  position: fixed;
+  top: 20px;
+  right: 20px;
+  width: 48px;
+  height: 48px;
+  border-radius: 50%;
+  background: var(--primary);
+  color: white;
+  border: none;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.15);
+  transition: all 0.2s ease;
+  z-index: 1000;
+}
+
+.help-button:hover {
+  background: var(--primary-hover);
+  transform: scale(1.05);
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.2);
+}
+
+.help-button:active {
+  transform: scale(0.95);
+}
+
+/* モーダルオーバーレイ */
+.help-modal-overlay {
+  position: fixed;
+  top: 0;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  background: rgba(0, 0, 0, 0.5);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  z-index: 2000;
+  padding: 20px;
+  animation: fadeIn 0.2s ease;
+}
+
+@keyframes fadeIn {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+/* モーダルコンテンツ */
+.help-modal-content {
+  background: var(--background);
+  border-radius: 12px;
+  max-width: 600px;
+  width: 100%;
+  max-height: 90vh;
+  overflow-y: auto;
+  box-shadow: 0 8px 32px rgba(0, 0, 0, 0.3);
+  animation: slideUp 0.3s ease;
+  display: flex;
+  flex-direction: column;
+}
+
+@keyframes slideUp {
+  from {
+    transform: translateY(20px);
+    opacity: 0;
+  }
+  to {
+    transform: translateY(0);
+    opacity: 1;
+  }
+}
+
+/* モーダルヘッダー */
+.help-modal-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 24px;
+  border-bottom: 1px solid var(--border);
+  position: sticky;
+  top: 0;
+  background: var(--background);
+  z-index: 1;
+}
+
+.help-modal-header h2 {
+  margin: 0;
+  font-size: 24px;
+  font-weight: 600;
+  color: var(--foreground);
+}
+
+.help-modal-close {
+  background: none;
+  border: none;
+  cursor: pointer;
+  color: var(--foreground);
+  padding: 4px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 4px;
+  transition: background 0.2s ease;
+}
+
+.help-modal-close:hover {
+  background: var(--border);
+}
+
+/* モーダルボディ */
+.help-modal-body {
+  padding: 24px;
+  flex: 1;
+  overflow-y: auto;
+}
+
+.help-modal-body section {
+  margin-bottom: 32px;
+}
+
+.help-modal-body section:last-child {
+  margin-bottom: 0;
+}
+
+.help-modal-body h3 {
+  margin: 0 0 12px 0;
+  font-size: 18px;
+  font-weight: 600;
+  color: var(--foreground);
+}
+
+.help-modal-body p {
+  margin: 0 0 12px 0;
+  line-height: 1.6;
+  color: var(--foreground);
+}
+
+.help-modal-body ul,
+.help-modal-body ol {
+  margin: 0 0 12px 0;
+  padding-left: 24px;
+  line-height: 1.8;
+  color: var(--foreground);
+}
+
+.help-modal-body li {
+  margin-bottom: 8px;
+}
+
+.help-modal-body strong {
+  font-weight: 600;
+  color: var(--foreground);
+}
+
+.help-note {
+  background: rgba(0, 112, 243, 0.1);
+  padding: 12px;
+  border-radius: 6px;
+  border-left: 3px solid var(--primary);
+  margin-top: 12px;
+}
+
+/* モーダルフッター */
+.help-modal-footer {
+  padding: 16px 24px;
+  border-top: 1px solid var(--border);
+  display: flex;
+  justify-content: flex-end;
+}
+
+.help-modal-ok-button {
+  background: var(--primary);
+  color: white;
+  border: none;
+  padding: 10px 24px;
+  border-radius: 6px;
+  cursor: pointer;
+  font-size: 16px;
+  font-weight: 500;
+  transition: background 0.2s ease;
+}
+
+.help-modal-ok-button:hover {
+  background: var(--primary-hover);
+}
+
+.help-modal-ok-button:active {
+  transform: scale(0.98);
+}
+
+/* スクロールバーのスタイル */
+.help-modal-content::-webkit-scrollbar {
+  width: 8px;
+}
+
+.help-modal-content::-webkit-scrollbar-track {
+  background: var(--background);
+}
+
+.help-modal-content::-webkit-scrollbar-thumb {
+  background: var(--border);
+  border-radius: 4px;
+}
+
+.help-modal-content::-webkit-scrollbar-thumb:hover {
+  background: #999;
+}
+
+/* レスポンシブ対応 */
+@media (max-width: 768px) {
+  .help-button {
+    top: 16px;
+    right: 16px;
+    width: 44px;
+    height: 44px;
+  }
+
+  .help-modal-content {
+    max-width: 100%;
+    max-height: 95vh;
+    border-radius: 8px;
+  }
+
+  .help-modal-header,
+  .help-modal-body,
+  .help-modal-footer {
+    padding: 20px;
+  }
+
+  .help-modal-header h2 {
+    font-size: 20px;
+  }
+
+  .help-modal-body h3 {
+    font-size: 16px;
+  }
+}
+
