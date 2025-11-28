@@ -34,10 +34,11 @@ public class VideoEmbeddingService {
     private VideoFileService videoFileService;
     
     /**
-     * 字幕を動画に埋め込む（ハードコード）
+     * 字幕を動画に追加（ソフト字幕：MP4の字幕トラックとして追加）
+     * ハードコード（焼き込み）ではなく、字幕トラックを追加する方式
      * @param videoId 動画ID
      * @param lang 字幕の言語コード
-     * @return 字幕が埋め込まれた動画ファイルのパス
+     * @return 字幕が追加された動画ファイルのパス
      */
     public Path embedSubtitle(String videoId, String lang) throws IOException, InterruptedException {
         // 元の動画ファイルのパスを取得
@@ -66,16 +67,19 @@ public class VideoEmbeddingService {
         }
         Path outputVideoPath = embeddedPath.resolve(videoId + "_" + lang + videoExtension);
         
-        logger.info("字幕埋め込みを開始: {} (字幕: {}) -> {}", videoPath, subtitlePath, outputVideoPath);
+        logger.info("字幕トラック追加を開始: {} (字幕: {}) -> {}", videoPath, subtitlePath, outputVideoPath);
         
         // FFmpegコマンドを構築
-        // 字幕を動画に焼き込む（subtitlesフィルターを使用）
+        // 字幕をハードコード（焼き込み）ではなく、ソフト字幕（MP4の字幕トラック）として追加
+        // これによりCPU・メモリ使用量が極小になり、Render無料プランでも動作可能
         ProcessBuilder processBuilder = new ProcessBuilder(
             ffmpegPath,
             "-i", videoPath.toString(),
-            "-vf", "subtitles=" + escapeSubtitlePath(subtitlePath.toString()) + ":force_style='FontSize=24,PrimaryColour=&Hffffff,OutlineColour=&H000000,Outline=2'",
-            "-c:v", "libx264", // ビデオコーデック
+            "-i", subtitlePath.toString(),
+            "-c:v", "copy", // 動画は無変換（コピーのみ）
             "-c:a", "copy", // 音声はそのままコピー
+            "-c:s", "mov_text", // 字幕をMP4の字幕トラックとして追加
+            "-metadata:s:s:0", "language=" + lang, // 字幕の言語を設定
             "-y", // 上書き確認なし
             outputVideoPath.toString()
         );
@@ -104,24 +108,13 @@ public class VideoEmbeddingService {
         }
         
         if (!Files.exists(outputVideoPath)) {
-            throw new IOException("字幕埋め込み動画が生成されませんでした: " + outputVideoPath);
+            throw new IOException("字幕トラック追加動画が生成されませんでした: " + outputVideoPath);
         }
         
-        logger.info("字幕埋め込みが完了しました: {}", outputVideoPath);
+        logger.info("字幕トラック追加が完了しました: {}", outputVideoPath);
         return outputVideoPath;
     }
     
-    /**
-     * 字幕ファイルパスをエスケープ（Windows/Unix対応）
-     * FFmpegのsubtitlesフィルター用にパスをエスケープ
-     */
-    private String escapeSubtitlePath(String path) {
-        // Windowsパスの場合、バックスラッシュをエスケープ
-        String escaped = path.replace("\\", "\\\\");
-        // コロンもエスケープ（Windowsのドライブ文字対策）
-        escaped = escaped.replace(":", "\\:");
-        return escaped;
-    }
     
     /**
      * 字幕が埋め込まれた動画ファイルのパスを取得
