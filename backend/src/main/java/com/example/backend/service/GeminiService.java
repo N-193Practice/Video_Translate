@@ -341,11 +341,20 @@ public class GeminiService {
             if (!audioResource.exists()) {
                 throw new RuntimeException("音声ファイルが存在しません: " + audioPath);
             }
-            logger.info("音声ファイルサイズ: {} bytes", audioResource.contentLength());
+            long fileSize = audioResource.contentLength();
+            logger.info("音声ファイルサイズ: {} bytes ({} MB)", fileSize, fileSize / (1024 * 1024));
             
-            // 音声ファイルをBase64エンコード
-            byte[] audioBytes = audioResource.getInputStream().readAllBytes();
+            // 音声ファイルをBase64エンコード（メモリ効率を考慮）
+            // 注意: Base64エンコードが必要なため、完全なストリーミングは難しい
+            // ただし、try-with-resourcesでInputStreamを確実にクローズしてメモリを解放
+            byte[] audioBytes;
+            try (java.io.InputStream inputStream = audioResource.getInputStream()) {
+                audioBytes = inputStream.readAllBytes();
+            }
+            // Base64エンコード（メモリ使用量は約1.33倍になる）
             String audioBase64 = Base64.getEncoder().encodeToString(audioBytes);
+            // 元のバイト配列への参照を解放（GCが早く回収できるように）
+            audioBytes = null;
             
             // リクエストボディを構築（Gemini 2.0 Flash形式）
             // 注意: inlineDataはキャメルケース、mimeTypeもキャメルケース

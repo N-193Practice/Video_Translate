@@ -60,5 +60,10 @@ HEALTHCHECK --interval=30s --timeout=3s --start-period=40s --retries=3 \
   CMD wget --no-verbose --tries=1 --spider http://localhost:8080/actuator/health || exit 1
 
 # アプリケーションを起動
-ENTRYPOINT ["java", "-jar", "app.jar"]
+# JVMメモリ設定を最適化（Renderの無料プランは512MB RAM）
+# -Xmx: 最大ヒープサイズ（システムメモリの約70%）
+# -Xms: 初期ヒープサイズ
+# -XX:+UseG1GC: G1ガベージコレクタを使用（メモリ効率が良い）
+# -XX:MaxGCPauseMillis: GCの最大一時停止時間
+ENTRYPOINT ["java", "-Xmx384m", "-Xms128m", "-XX:+UseG1GC", "-XX:MaxGCPauseMillis=200", "-jar", "app.jar"]
 

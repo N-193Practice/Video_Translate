@@ -48,7 +48,7 @@ public class VideoProcessingService {
      * @param videoPath 動画ファイルのパス
      * @param targetLanguages 翻訳対象の言語コードリスト
      */
-    @Async
+    @Async("taskExecutor")
     public void processVideo(String videoId, Path videoPath, List<String> targetLanguages) {
         try {
             logger.info("動画処理を開始: videoId={}, languages={}", videoId, targetLanguages);
@@ -122,6 +122,18 @@ public class VideoProcessingService {
             
             // 5. 処理完了 (90-100%)
             updateProgress(videoId, 90, "処理完了中...");
+            
+            // 6. 一時ファイル（音声ファイル）を削除してメモリを節約
+            try {
+                Path audioFilePath = audioExtractionService.getAudioPath(videoId);
+                if (java.nio.file.Files.exists(audioFilePath)) {
+                    java.nio.file.Files.delete(audioFilePath);
+                    logger.info("一時音声ファイルを削除しました: {}", audioFilePath);
+                }
+            } catch (Exception e) {
+                logger.warn("一時音声ファイルの削除に失敗しました（無視）: {}", e.getMessage());
+            }
+            
             videoStatusService.setStatus(videoId, "completed", 100);
             
             logger.info("動画処理が完了しました: videoId={}", videoId);
