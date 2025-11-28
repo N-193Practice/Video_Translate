@@ -162,8 +162,8 @@ public class VideoFileController {
             Path embeddedVideoPath = videoEmbeddingService.getEmbeddedVideoPath(videoId, lang);
             
             if (embeddedVideoPath == null || !Files.exists(embeddedVideoPath)) {
-                // 埋め込み動画が存在しない場合は生成
-                logger.info("字幕埋め込み動画を生成中: videoId={}, lang={}", videoId, lang);
+                // 字幕トラック追加動画が存在しない場合は生成
+                logger.info("字幕トラック追加動画を生成中: videoId={}, lang={}", videoId, lang);
                 embeddedVideoPath = videoEmbeddingService.embedSubtitle(videoId, lang);
             }
             
