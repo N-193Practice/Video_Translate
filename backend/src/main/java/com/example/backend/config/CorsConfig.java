@@ -17,6 +17,8 @@ public class CorsConfig {
     
     private static final Logger logger = LoggerFactory.getLogger(CorsConfig.class);
 
+    // 開発環境のデフォルト値: http://localhost:3000
+    // 本番環境では環境変数CORS_ALLOWED_ORIGINSが必須
     @Value("${cors.allowed-origins:http://localhost:3000}")
     private String allowedOrigins;
 
@@ -32,7 +34,11 @@ public class CorsConfig {
             .filter(s -> !s.isEmpty())
             .toList();
         
-        logger.info("CORS設定: 許可オリジン = {}", origins);
+        if (origins.isEmpty()) {
+            logger.warn("⚠️ CORS設定: 許可オリジンが設定されていません。環境変数CORS_ALLOWED_ORIGINSを設定してください。");
+        } else {
+            logger.info("✅ CORS設定: 許可オリジン = {}", origins);
+        }
         config.setAllowedOrigins(origins);
         
         config.setAllowedMethods(Arrays.asList("GET", "POST", "PUT", "DELETE", "OPTIONS", "PATCH"));
