@@ -84,11 +84,13 @@ public class VideoEmbeddingService {
         Process process = processBuilder.start();
         
         // エラー出力を読み取り（FFmpegはエラー出力に情報を出力する）
+        StringBuilder errorLog = new StringBuilder();
         try (BufferedReader errorReader = new BufferedReader(
                 new InputStreamReader(process.getErrorStream()))) {
             String line;
             while ((line = errorReader.readLine()) != null) {
                 logger.debug("FFmpeg: {}", line);
+                errorLog.append(line).append("\n");
             }
         }
         
@@ -96,7 +98,9 @@ public class VideoEmbeddingService {
         int exitCode = process.waitFor();
         
         if (exitCode != 0) {
-            throw new IOException("FFmpeg処理が失敗しました。終了コード: " + exitCode);
+            String errorMessage = errorLog.toString();
+            logger.error("FFmpegエラー (終了コード: {}): {}", exitCode, errorMessage);
+            throw new IOException("FFmpeg処理が失敗しました。終了コード: " + exitCode + "\nエラー内容:\n" + errorMessage);
         }
         
         if (!Files.exists(outputVideoPath)) {
