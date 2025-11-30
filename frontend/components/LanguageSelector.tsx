@@ -11,6 +11,8 @@ const languages = [
   { code: "fr", name: "フランス語" },
   { code: "es", name: "スペイン語" },
   { code: "de", name: "ドイツ語" },
+  { code: "zh", name: "中国語" },
+  { code: "ko", name: "韓国語" },
 ];
 
 export default function LanguageSelector({

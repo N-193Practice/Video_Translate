@@ -126,15 +126,6 @@ export default function HelpModal() {
                 </ul>
               </section>
             </div>
-
-            <div className="help-modal-footer">
-              <button
-                className="help-modal-ok-button"
-                onClick={() => setIsOpen(false)}
-              >
-                閉じる
-              </button>
-            </div>
           </div>
         </div>
       )}
