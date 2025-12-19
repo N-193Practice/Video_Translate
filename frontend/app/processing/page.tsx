@@ -10,6 +10,7 @@ function ProcessingContent() {
   const searchParams = useSearchParams();
   const [status, setStatus] = useState("processing");
   const [progress, setProgress] = useState(0);
+  const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const videoId = searchParams.get("videoId");
 
   useEffect(() => {
@@ -35,6 +36,7 @@ function ProcessingContent() {
           }, 1500);
         } else if (data.status === "error") {
           setStatus("error");
+          setErrorMessage(data.errorMessage || "処理中にエラーが発生しました");
         }
       } catch (error) {
         console.error("Status check error:", error);
@@ -77,7 +79,10 @@ function ProcessingContent() {
         )}
         {status === "error" && (
           <div className="status-message error">
-            <p>処理中にエラーが発生しました</p>
+            <p className="error-title">処理中にエラーが発生しました</p>
+            {errorMessage && (
+              <p className="error-detail">{errorMessage}</p>
+            )}
             <button
               className="back-button"
               onClick={() => router.push("/")}

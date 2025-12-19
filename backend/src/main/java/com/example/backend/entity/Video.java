@@ -37,6 +37,9 @@ public class Video {
     @Column
     private String videoFilePath;
     
+    @Column(length = 1000)
+    private String errorMessage; // エラーメッセージ（無料枠上限など）
+    
     @Column(nullable = false)
     private LocalDateTime createdAt;
     

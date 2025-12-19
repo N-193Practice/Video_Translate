@@ -22,12 +22,20 @@ public class VideoStatusService {
     private VideoRepository videoRepository;
     
     public void setStatus(String videoId, String status, int progress) {
+        setStatus(videoId, status, progress, null);
+    }
+    
+    public void setStatus(String videoId, String status, int progress, String errorMessage) {
         try {
             Video video = getOrCreateVideo(videoId);
             video.setStatus(status);
             video.setProgress(progress);
+            if (errorMessage != null) {
+                video.setErrorMessage(errorMessage);
+            }
             videoRepository.save(video);
-            logger.debug("ステータス更新成功: videoId={}, status={}, progress={}", videoId, status, progress);
+            logger.debug("ステータス更新成功: videoId={}, status={}, progress={}, errorMessage={}", 
+                videoId, status, progress, errorMessage);
         } catch (Exception e) {
             logger.error("ステータス更新エラー: videoId={}, status={}, progress={}", videoId, status, progress, e);
             throw e;
@@ -45,6 +53,7 @@ public class VideoStatusService {
         status.setStatus(video.getStatus());
         status.setProgress(video.getProgress());
         status.setVideoUrl(video.getVideoUrl());
+        status.setErrorMessage(video.getErrorMessage());
         status.setSubtitles(video.getSubtitles().stream()
             .map(sub -> {
                 VideoStatus.SubtitleInfo info = new VideoStatus.SubtitleInfo();
@@ -150,6 +159,7 @@ public class VideoStatusService {
         private String status = "processing";
         private int progress = 0;
         private String videoUrl;
+        private String errorMessage;
         private java.util.List<SubtitleInfo> subtitles = new java.util.ArrayList<>();
         
         public String getStatus() {
@@ -182,6 +192,14 @@ public class VideoStatusService {
         
         public void setSubtitles(java.util.List<SubtitleInfo> subtitles) {
             this.subtitles = subtitles;
+        }
+        
+        public String getErrorMessage() {
+            return errorMessage;
+        }
+        
+        public void setErrorMessage(String errorMessage) {
+            this.errorMessage = errorMessage;
         }
         
         public static class SubtitleInfo {

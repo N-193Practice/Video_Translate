@@ -264,6 +264,29 @@ public class GeminiService {
                         4. バックエンドを再起動して.envファイルを読み込んだか""", e);
                 }
                 case 429 -> {
+                    // レスポンスボディを確認して、クォータ制限（無料枠上限）かレート制限かを判定
+                    String responseBody = e.getResponseBodyAsString();
+                    boolean isQuotaExceeded = false;
+                    
+                    if (responseBody != null) {
+                        // クォータ制限のキーワードをチェック
+                        String lowerBody = responseBody.toLowerCase();
+                        if (lowerBody.contains("quota") || 
+                            lowerBody.contains("resource exhausted") ||
+                            lowerBody.contains("billing") ||
+                            lowerBody.contains("free tier") ||
+                            lowerBody.contains("無料枠")) {
+                            isQuotaExceeded = true;
+                            logger.error("❌ 429エラー: 無料枠上限に達しました（クォータ制限）");
+                        }
+                    }
+                    
+                    if (isQuotaExceeded) {
+                        // 無料枠上限の場合は即座にエラーをスロー（リトライしない）
+                        throw new RuntimeException("無料枠上限に達しました。しばらく待ってから再試行するか、有料プランへのアップグレードを検討してください。", e);
+                    }
+                    
+                    // レート制限の場合はリトライを試みる
                     logger.warn("⚠️ 429エラー: レート制限に達しました。attempt={}, maxRetries={}", attempt, maxRetries);
                     if (attempt < maxRetries) {
                         String retryAfter = e.getHeaders().getFirst("Retry-After");
@@ -299,12 +322,6 @@ public class GeminiService {
                         } else {
                             errorMessage += " しばらく待ってから再試行してください。";
                         }
-                        errorMessage += "\n\nヒント:";
-                        errorMessage += "\n1. Gemini APIの無料プランにはレート制限があります。";
-                        errorMessage += "\n2. Gemini 2.0 Flash は無料プランでも利用可能です。";
-                        errorMessage += "\n3. レート制限に達した場合は、しばらく待ってから再試行してください。";
-                        errorMessage += "\n4. 大量のリクエストを送信する場合は、有料プランへのアップグレードを検討してください。";
-                        errorMessage += "\n5. 有料プランにアップグレードするか、しばらく待ってから再試行してください。";
                         throw new RuntimeException(errorMessage, e);
                     }
                 }
