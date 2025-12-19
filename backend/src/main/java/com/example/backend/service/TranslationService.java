@@ -36,6 +36,8 @@ public class TranslationService {
     
     private WebClient webClient;
     private final ObjectMapper objectMapper;
+    private final TokenEstimator tokenEstimator;
+    private final MonthlyUsageService monthlyUsageService;
     
     // 言語コードのマッピング
     private static final Map<String, String> LANGUAGE_MAP = new HashMap<>();
@@ -49,8 +51,12 @@ public class TranslationService {
         LANGUAGE_MAP.put("ko", "Korean");
     }
     
-    public TranslationService() {
+    public TranslationService(
+            TokenEstimator tokenEstimator,
+            MonthlyUsageService monthlyUsageService) {
         this.objectMapper = new ObjectMapper();
+        this.tokenEstimator = tokenEstimator;
+        this.monthlyUsageService = monthlyUsageService;
     }
     
     @jakarta.annotation.PostConstruct
@@ -127,6 +133,11 @@ public class TranslationService {
                     sourceLanguageName, targetLanguageName, text)
                 : String.format("Translate the following text to %s. Only return the translated text, no explanations:\n\n%s", 
                     targetLanguageName, text);
+            
+            // トークン数を推定して月次制限をチェック（API呼び出し前にチェック）
+            long estimatedTokens = tokenEstimator.estimateTokens(prompt);
+            logger.info("推定トークン数: {} tokens", estimatedTokens);
+            monthlyUsageService.checkAndConsume(estimatedTokens);
             
             Map<String, Object> requestBody = new HashMap<>();
             Map<String, Object> contents = new HashMap<>();
@@ -228,6 +239,11 @@ public class TranslationService {
                     "Keep the same numbering format [1], [2], etc. and translate each segment. " +
                     "Only return the translated segments with their numbers, no explanations:\n\n%s", 
                     targetLanguageName, batchText.toString());
+            
+            // トークン数を推定して月次制限をチェック（API呼び出し前にチェック）
+            long estimatedTokens = tokenEstimator.estimateTokensForBatch(texts);
+            logger.info("推定トークン数: {} tokens (バッチ翻訳)", estimatedTokens);
+            monthlyUsageService.checkAndConsume(estimatedTokens);
             
             Map<String, Object> requestBody = new HashMap<>();
             Map<String, Object> contents = new HashMap<>();
