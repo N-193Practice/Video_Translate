@@ -3,6 +3,8 @@ package com.example.backend.service;
 import com.example.backend.entity.Subtitle;
 import com.example.backend.entity.Video;
 import com.example.backend.repository.VideoRepository;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -14,14 +16,22 @@ import java.util.stream.Collectors;
 @Transactional
 public class VideoStatusService {
     
+    private static final Logger logger = LoggerFactory.getLogger(VideoStatusService.class);
+    
     @Autowired
     private VideoRepository videoRepository;
     
     public void setStatus(String videoId, String status, int progress) {
-        Video video = getOrCreateVideo(videoId);
-        video.setStatus(status);
-        video.setProgress(progress);
-        videoRepository.save(video);
+        try {
+            Video video = getOrCreateVideo(videoId);
+            video.setStatus(status);
+            video.setProgress(progress);
+            videoRepository.save(video);
+            logger.debug("ステータス更新成功: videoId={}, status={}, progress={}", videoId, status, progress);
+        } catch (Exception e) {
+            logger.error("ステータス更新エラー: videoId={}, status={}, progress={}", videoId, status, progress, e);
+            throw e;
+        }
     }
     
     public VideoStatus getStatus(String videoId) {
@@ -60,27 +70,34 @@ public class VideoStatusService {
     }
     
     public void addSubtitle(String videoId, String lang, String url, String label) {
-        Video video = getOrCreateVideo(videoId);
-        
-        // 既存の字幕をチェック（同じ言語が既にある場合は更新）
-        Optional<Subtitle> existingSub = video.getSubtitles().stream()
-            .filter(sub -> sub.getLang().equals(lang))
-            .findFirst();
-        
-        if (existingSub.isPresent()) {
-            Subtitle sub = existingSub.get();
-            sub.setSubtitleUrl(url);
-            sub.setLabel(label);
-        } else {
-            Subtitle subtitle = new Subtitle();
-            subtitle.setVideo(video);
-            subtitle.setLang(lang);
-            subtitle.setLabel(label);
-            subtitle.setSubtitleUrl(url);
-            video.getSubtitles().add(subtitle);
+        try {
+            Video video = getOrCreateVideo(videoId);
+            
+            // 既存の字幕をチェック（同じ言語が既にある場合は更新）
+            Optional<Subtitle> existingSub = video.getSubtitles().stream()
+                .filter(sub -> sub.getLang().equals(lang))
+                .findFirst();
+            
+            if (existingSub.isPresent()) {
+                Subtitle sub = existingSub.get();
+                sub.setSubtitleUrl(url);
+                sub.setLabel(label);
+                logger.debug("字幕更新: videoId={}, lang={}", videoId, lang);
+            } else {
+                Subtitle subtitle = new Subtitle();
+                subtitle.setVideo(video);
+                subtitle.setLang(lang);
+                subtitle.setLabel(label);
+                subtitle.setSubtitleUrl(url);
+                video.getSubtitles().add(subtitle);
+                logger.debug("字幕追加: videoId={}, lang={}", videoId, lang);
+            }
+            
+            videoRepository.save(video);
+        } catch (Exception e) {
+            logger.error("字幕追加エラー: videoId={}, lang={}, url={}", videoId, lang, url, e);
+            throw e;
         }
-        
-        videoRepository.save(video);
     }
     
     public void setSubtitleFilePath(String videoId, String lang, String filePath) {
@@ -95,24 +112,37 @@ public class VideoStatusService {
     }
     
     public Video createVideo(String videoId, String originalFilename, Long fileSize) {
-        Video video = new Video();
-        video.setId(videoId);
-        video.setOriginalFilename(originalFilename);
-        video.setFileSize(fileSize);
-        video.setStatus("processing");
-        video.setProgress(0);
-        return videoRepository.save(video);
+        try {
+            Video video = new Video();
+            video.setId(videoId);
+            video.setOriginalFilename(originalFilename);
+            video.setFileSize(fileSize);
+            video.setStatus("processing");
+            video.setProgress(0);
+            Video saved = videoRepository.save(video);
+            logger.info("動画レコード作成成功: videoId={}, filename={}, size={}", videoId, originalFilename, fileSize);
+            return saved;
+        } catch (Exception e) {
+            logger.error("動画レコード作成エラー: videoId={}, filename={}, size={}", videoId, originalFilename, fileSize, e);
+            throw e;
+        }
     }
     
     private Video getOrCreateVideo(String videoId) {
-        return videoRepository.findById(videoId)
-            .orElseGet(() -> {
-                Video video = new Video();
-                video.setId(videoId);
-                video.setStatus("processing");
-                video.setProgress(0);
-                return videoRepository.save(video);
-            });
+        try {
+            return videoRepository.findById(videoId)
+                .orElseGet(() -> {
+                    logger.warn("動画レコードが見つからないため、新規作成: videoId={}", videoId);
+                    Video video = new Video();
+                    video.setId(videoId);
+                    video.setStatus("processing");
+                    video.setProgress(0);
+                    return videoRepository.save(video);
+                });
+        } catch (Exception e) {
+            logger.error("動画レコード取得/作成エラー: videoId={}", videoId, e);
+            throw e;
+        }
     }
     
     // DTOクラス（APIレスポンス用）
