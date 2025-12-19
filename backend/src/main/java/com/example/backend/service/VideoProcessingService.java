@@ -64,8 +64,24 @@ public class VideoProcessingService {
             // 2. 文字起こし (20-50%)
             updateProgress(videoId, 20, "文字起こし中...");
             logger.info("=== GeminiService.transcribe() を呼び出します ===");
-            GeminiService.TranscriptionResult transcription = geminiService.transcribe(audioPath, null);
-            logger.info("=== GeminiService.transcribe() が正常に完了しました ===");
+            GeminiService.TranscriptionResult transcription;
+            try {
+                transcription = geminiService.transcribe(audioPath, null);
+                logger.info("=== GeminiService.transcribe() が正常に完了しました ===");
+            } catch (RuntimeException e) {
+                // Gemini APIのエラーを検出
+                String errorMessage = e.getMessage();
+                if (errorMessage != null && (errorMessage.contains("レート制限") || 
+                    errorMessage.contains("429") || 
+                    errorMessage.contains("quota") ||
+                    errorMessage.contains("無料"))) {
+                    logger.error("Gemini API無料枠上限エラー: videoId={}", videoId, e);
+                    videoStatusService.setStatus(videoId, "error", 0, "無料枠上限に達しました。しばらく待ってから再試行するか、有料プランへのアップグレードを検討してください。");
+                    return; // 即座に処理を終了
+                }
+                // その他のエラーは再スロー
+                throw e;
+            }
             String sourceText = transcription.getText();
             List<GeminiService.Segment> segments = transcription.getSegments();
             
@@ -144,28 +160,43 @@ public class VideoProcessingService {
         } catch (org.springframework.transaction.TransactionException e) {
             logger.error("トランザクションエラー: videoId={}", videoId, e);
             try {
-                videoStatusService.setStatus(videoId, "error", 0);
+                videoStatusService.setStatus(videoId, "error", 0, "データベース処理中にエラーが発生しました。");
             } catch (Exception ex) {
                 logger.error("エラーステータス更新に失敗: videoId={}", videoId, ex);
             }
         } catch (org.springframework.dao.DataAccessException e) {
             logger.error("データベースアクセスエラー: videoId={}", videoId, e);
             try {
-                videoStatusService.setStatus(videoId, "error", 0);
+                videoStatusService.setStatus(videoId, "error", 0, "データベース接続エラーが発生しました。");
             } catch (Exception ex) {
                 logger.error("エラーステータス更新に失敗: videoId={}", videoId, ex);
             }
-        } catch (RuntimeException | java.io.IOException | InterruptedException e) {
+        } catch (RuntimeException e) {
             logger.error("動画処理エラー: videoId={}", videoId, e);
             
             // エラーメッセージを詳細に記録
             String errorMessage = e.getMessage();
-            if (errorMessage != null && errorMessage.contains("レート制限")) {
-                logger.warn("APIレート制限エラーが発生しました。ユーザーに待機を促してください。");
+            String userMessage = "動画処理中にエラーが発生しました。";
+            
+            if (errorMessage != null) {
+                if (errorMessage.contains("レート制限") || errorMessage.contains("429") || 
+                    errorMessage.contains("quota") || errorMessage.contains("無料")) {
+                    userMessage = "無料枠上限に達しました。しばらく待ってから再試行するか、有料プランへのアップグレードを検討してください。";
+                    logger.warn("API無料枠上限エラーが発生しました。");
+                } else if (errorMessage.contains("APIキー")) {
+                    userMessage = "APIキーの設定に問題があります。管理者にお問い合わせください。";
+                }
             }
             
             try {
-                videoStatusService.setStatus(videoId, "error", 0);
+                videoStatusService.setStatus(videoId, "error", 0, userMessage);
+            } catch (Exception ex) {
+                logger.error("エラーステータス更新に失敗: videoId={}", videoId, ex);
+            }
+        } catch (java.io.IOException | InterruptedException e) {
+            logger.error("動画処理エラー: videoId={}", videoId, e);
+            try {
+                videoStatusService.setStatus(videoId, "error", 0, "動画処理中にエラーが発生しました: " + e.getMessage());
             } catch (Exception ex) {
                 logger.error("エラーステータス更新に失敗: videoId={}", videoId, ex);
             }
@@ -176,7 +207,7 @@ public class VideoProcessingService {
         } catch (Exception e) {
             logger.error("予期しないエラー: videoId={}", videoId, e);
             try {
-                videoStatusService.setStatus(videoId, "error", 0);
+                videoStatusService.setStatus(videoId, "error", 0, "予期しないエラーが発生しました: " + e.getMessage());
             } catch (Exception ex) {
                 logger.error("エラーステータス更新に失敗: videoId={}", videoId, ex);
             }

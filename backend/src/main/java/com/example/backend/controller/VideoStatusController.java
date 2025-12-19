@@ -23,6 +23,7 @@ public class VideoStatusController {
         StatusResponse response = new StatusResponse();
         response.setStatus(status.getStatus());
         response.setProgress(status.getProgress());
+        response.setErrorMessage(status.getErrorMessage());
         
         return ResponseEntity.ok(response);
     }
@@ -54,6 +55,7 @@ public class VideoStatusController {
     public static class StatusResponse {
         private String status;
         private int progress;
+        private String errorMessage;
         
         public String getStatus() {
             return status;
@@ -69,6 +71,14 @@ public class VideoStatusController {
         
         public void setProgress(int progress) {
             this.progress = progress;
+        }
+        
+        public String getErrorMessage() {
+            return errorMessage;
+        }
+        
+        public void setErrorMessage(String errorMessage) {
+            this.errorMessage = errorMessage;
         }
     }
     
