@@ -1,15 +1,17 @@
 package com.example.backend.service;
 
+import java.nio.file.Path;
+import java.util.List;
+import java.util.Map;
+
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.scheduling.annotation.Async;
 import org.springframework.stereotype.Service;
-
-import java.nio.file.Path;
-import java.util.List;
-import java.util.Map;
+import org.springframework.transaction.annotation.Propagation;
+import org.springframework.transaction.annotation.Transactional;
 
 @Service
 public class VideoProcessingService {
@@ -49,6 +51,7 @@ public class VideoProcessingService {
      * @param targetLanguages 翻訳対象の言語コードリスト
      */
     @Async("taskExecutor")
+    @Transactional(propagation = Propagation.REQUIRES_NEW)
     public void processVideo(String videoId, Path videoPath, List<String> targetLanguages) {
         try {
             logger.info("動画処理を開始: videoId={}, languages={}", videoId, targetLanguages);
@@ -138,6 +141,20 @@ public class VideoProcessingService {
             
             logger.info("動画処理が完了しました: videoId={}", videoId);
             
+        } catch (org.springframework.transaction.TransactionException e) {
+            logger.error("トランザクションエラー: videoId={}", videoId, e);
+            try {
+                videoStatusService.setStatus(videoId, "error", 0);
+            } catch (Exception ex) {
+                logger.error("エラーステータス更新に失敗: videoId={}", videoId, ex);
+            }
+        } catch (org.springframework.dao.DataAccessException e) {
+            logger.error("データベースアクセスエラー: videoId={}", videoId, e);
+            try {
+                videoStatusService.setStatus(videoId, "error", 0);
+            } catch (Exception ex) {
+                logger.error("エラーステータス更新に失敗: videoId={}", videoId, ex);
+            }
         } catch (RuntimeException | java.io.IOException | InterruptedException e) {
             logger.error("動画処理エラー: videoId={}", videoId, e);
             
@@ -147,9 +164,21 @@ public class VideoProcessingService {
                 logger.warn("APIレート制限エラーが発生しました。ユーザーに待機を促してください。");
             }
             
-            videoStatusService.setStatus(videoId, "error", 0);
+            try {
+                videoStatusService.setStatus(videoId, "error", 0);
+            } catch (Exception ex) {
+                logger.error("エラーステータス更新に失敗: videoId={}", videoId, ex);
+            }
+            
             if (e instanceof InterruptedException) {
                 Thread.currentThread().interrupt();
+            }
+        } catch (Exception e) {
+            logger.error("予期しないエラー: videoId={}", videoId, e);
+            try {
+                videoStatusService.setStatus(videoId, "error", 0);
+            } catch (Exception ex) {
+                logger.error("エラーステータス更新に失敗: videoId={}", videoId, ex);
             }
         }
     }
