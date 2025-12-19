@@ -42,13 +42,20 @@ public class GeminiService {
     
     private final WebClient webClient;
     private final ObjectMapper objectMapper;
+    private final TokenEstimator tokenEstimator;
+    private final MonthlyUsageService monthlyUsageService;
     
-    public GeminiService(@Value("${app.gemini.api-url:https://generativelanguage.googleapis.com/v1beta}") String apiUrl) {
+    public GeminiService(
+            @Value("${app.gemini.api-url:https://generativelanguage.googleapis.com/v1beta}") String apiUrl,
+            TokenEstimator tokenEstimator,
+            MonthlyUsageService monthlyUsageService) {
         this.webClient = WebClient.builder()
             .baseUrl(apiUrl)
             .defaultHeader(HttpHeaders.CONTENT_TYPE, MediaType.APPLICATION_JSON_VALUE)
             .build();
         this.objectMapper = new ObjectMapper();
+        this.tokenEstimator = tokenEstimator;
+        this.monthlyUsageService = monthlyUsageService;
     }
     
     @jakarta.annotation.PostConstruct
@@ -90,7 +97,10 @@ public class GeminiService {
             // テキストの最初の500文字を使用（長すぎる場合は切り詰め）
             String textToAnalyze = text.length() > 500 ? text.substring(0, 500) : text;
             
+            // トークン数を推定して月次制限をチェック
             String prompt = "以下のテキストの言語を検出してください。言語コード（ISO 639-1形式、例: ja, en, fr, es, de, zh, ko）のみを返してください。説明は不要です。\n\n" + textToAnalyze;
+            long estimatedTokens = tokenEstimator.estimateTokens(prompt);
+            monthlyUsageService.checkAndConsume(estimatedTokens);
             
             Map<String, Object> requestBody = new HashMap<>();
             Map<String, Object> contents = new HashMap<>();
@@ -360,6 +370,11 @@ public class GeminiService {
             }
             long fileSize = audioResource.contentLength();
             logger.info("音声ファイルサイズ: {} bytes ({} MB)", fileSize, fileSize / (1024 * 1024));
+            
+            // トークン数を推定して月次制限をチェック（API呼び出し前にチェック）
+            long estimatedTokens = tokenEstimator.estimateTokensForAudio(fileSize);
+            logger.info("推定トークン数: {} tokens", estimatedTokens);
+            monthlyUsageService.checkAndConsume(estimatedTokens);
             
             // 音声ファイルをBase64エンコード（メモリ効率を考慮）
             // 注意: Base64エンコードが必要なため、完全なストリーミングは難しい

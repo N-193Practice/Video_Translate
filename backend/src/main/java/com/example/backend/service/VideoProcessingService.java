@@ -68,13 +68,24 @@ public class VideoProcessingService {
             try {
                 transcription = geminiService.transcribe(audioPath, null);
                 logger.info("=== GeminiService.transcribe() が正常に完了しました ===");
+            } catch (org.springframework.web.server.ResponseStatusException e) {
+                // 月次制限エラーを検出
+                if (e.getStatusCode().value() == 503) {
+                    logger.error("Gemini API月次制限エラー: videoId={}", videoId, e);
+                    videoStatusService.setStatus(videoId, "error", 0, 
+                        e.getReason() != null ? e.getReason() : "今月のGemini利用上限（500円相当）に達しました。来月までお待ちいただくか、有料プランへのアップグレードを検討してください。");
+                    return; // 即座に処理を終了
+                }
+                // その他のResponseStatusExceptionは再スロー
+                throw e;
             } catch (RuntimeException e) {
                 // Gemini APIのエラーを検出
                 String errorMessage = e.getMessage();
                 if (errorMessage != null && (errorMessage.contains("レート制限") || 
                     errorMessage.contains("429") || 
                     errorMessage.contains("quota") ||
-                    errorMessage.contains("無料"))) {
+                    errorMessage.contains("無料") ||
+                    errorMessage.contains("上限"))) {
                     logger.error("Gemini API無料枠上限エラー: videoId={}", videoId, e);
                     videoStatusService.setStatus(videoId, "error", 0, "無料枠上限に達しました。しばらく待ってから再試行するか、有料プランへのアップグレードを検討してください。");
                     return; // 即座に処理を終了
@@ -122,18 +133,43 @@ public class VideoProcessingService {
                     updateProgress(videoId, progress, 
                         String.format("%sに翻訳中...", LANGUAGE_NAMES.getOrDefault(targetLang, targetLang)));
                     
-                    // 翻訳してSRTファイルを生成
-                    logger.info("=== SubtitleService.generateSRT() を呼び出します: {} -> {} ===", sourceLang, targetLang);
-                    Path srtPath = subtitleService.generateSRT(videoId, segments, targetLang, sourceLang);
-                    logger.info("=== SubtitleService.generateSRT() が正常に完了しました ===");
-                    String srtUrl = baseUrl + "/subtitles/" + videoId + "_" + targetLang + ".vtt";
-                    
-                    // データベースに字幕情報を保存
-                    videoStatusService.addSubtitle(videoId, targetLang, srtUrl, 
-                        LANGUAGE_NAMES.getOrDefault(targetLang, targetLang));
-                    videoStatusService.setSubtitleFilePath(videoId, targetLang, srtPath.toString());
-                    
-                    logger.info("翻訳完了: {} -> {}", sourceLang, targetLang);
+                    try {
+                        // 翻訳してSRTファイルを生成
+                        logger.info("=== SubtitleService.generateSRT() を呼び出します: {} -> {} ===", sourceLang, targetLang);
+                        Path srtPath = subtitleService.generateSRT(videoId, segments, targetLang, sourceLang);
+                        logger.info("=== SubtitleService.generateSRT() が正常に完了しました ===");
+                        String srtUrl = baseUrl + "/subtitles/" + videoId + "_" + targetLang + ".vtt";
+                        
+                        // データベースに字幕情報を保存
+                        videoStatusService.addSubtitle(videoId, targetLang, srtUrl, 
+                            LANGUAGE_NAMES.getOrDefault(targetLang, targetLang));
+                        videoStatusService.setSubtitleFilePath(videoId, targetLang, srtPath.toString());
+                        
+                        logger.info("翻訳完了: {} -> {}", sourceLang, targetLang);
+                    } catch (org.springframework.web.server.ResponseStatusException e) {
+                        // 月次制限エラーを検出
+                        if (e.getStatusCode().value() == 503) {
+                            logger.error("Gemini API月次制限エラー（翻訳中）: videoId={}, lang={}", videoId, targetLang, e);
+                            videoStatusService.setStatus(videoId, "error", 0, 
+                                e.getReason() != null ? e.getReason() : "今月のGemini利用上限（500円相当）に達しました。来月までお待ちいただくか、有料プランへのアップグレードを検討してください。");
+                            return; // 即座に処理を終了
+                        }
+                        // その他のResponseStatusExceptionは再スロー
+                        throw e;
+                    } catch (RuntimeException e) {
+                        // その他のエラーをチェック
+                        String errorMessage = e.getMessage();
+                        if (errorMessage != null && (errorMessage.contains("上限") || 
+                            errorMessage.contains("quota") ||
+                            errorMessage.contains("制限"))) {
+                            logger.error("Gemini API制限エラー（翻訳中）: videoId={}, lang={}", videoId, targetLang, e);
+                            videoStatusService.setStatus(videoId, "error", 0, 
+                                "Gemini APIの利用制限に達しました。しばらく待ってから再試行してください。");
+                            return; // 即座に処理を終了
+                        }
+                        // その他のエラーは再スロー
+                        throw e;
+                    }
                 }
                 
                 processedLanguages++;
